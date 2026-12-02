@@ -98,8 +98,6 @@ In **Get Contents of URL**:
 | Multipart | `multipart/form-data` | A file part named `file` |
 | Raw bytes | `application/octet-stream` | The workflow bytes as the entire request body |
 
-Let the client generate the multipart `Content-Type` header and boundary. The input must be an unsigned XML or binary Apple property list with a `WFWorkflowActions` array.
-
 ### Request options
 
 | Name | Location | Default | Meaning |
@@ -207,6 +205,8 @@ Check the HTTP status and `Content-Type` before decoding a response. Rate-limit 
 | `400` | `invalid_signing_mode` | Use the supported mode from [Request options](#request-options). |
 | `422` | `invalid_workflow` | The content is not a valid unsigned workflow. |
 | `422` | `already_signed` | The input already starts with `AEA1`; upload an unsigned workflow. |
+| `422` | `invalid_minimum_client_version` | Invalid or conflicting minimum-version fields. Re-export the unsigned shortcut. |
+| `422` | `unsupported_minimum_client_version` | The workflow requires a newer Shortcuts signer. Not retryable on this signer. |
 | `429` | Varies | Rate limit reached. |
 | `500` | `internal_error` | Unexpected server error. |
 | `502` | `signing_failed` | Apple's signer failed or produced no signed file. |
@@ -215,6 +215,12 @@ Check the HTTP status and `Content-Type` before decoding a response. Rate-limit 
 | `503` | `signer_unavailable` | The signing command cannot be started. |
 | `503` | `signing_queue_full` | Queue admission failed; the response includes `Retry-After: 1`. |
 | `504` | `signer_timeout` | The signing command exceeded its timeout. |
+
+### Workflow compatibility
+
+The highest supported minimum client version appears as `signer_client_version` in `GET /api/v1` and in the HTTP 422 JSON response for an unsupported workflow.
+
+Example HTTP 422 message: “Highest supported minimum client version: 5037.”
 
 ### Troubleshooting
 

@@ -218,6 +218,8 @@ Check the HTTP status and `Content-Type` before decoding a response. Rate-limit 
 
 ### Workflow compatibility
 
+Send one unsigned file with `?compatibility=true` to allow the signer to lower an above-limit minimum for signing. The upload limit in this mode is 1 MiB. This does not convert actions or guarantee that the shortcut will run. The response format is unchanged.
+
 The highest supported minimum client version appears as `signer_client_version` in `GET /api/v1` and in the HTTP 422 JSON response for an unsupported workflow.
 
 Example HTTP 422 message: “Highest supported minimum client version: 5037.”

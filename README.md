@@ -10,12 +10,17 @@ Upload an unsigned Apple Shortcut and receive a signed `.shortcut` file.
 
 **Authentication:** None.
 
+### Client identification
+
+Every API integration must send a descriptive `User-Agent` header identifying its own application, shortcut, script, or tool. Use the format `YourToolName/version` (for example, `MyShortcutTool/1.0`). Replace the example name and version with your tool's actual name and version. The header must identify your own tool, not another application. Do not include user-specific identifiers or secrets in the header.
+
 ## Quickstart
 
-Send an unsigned workflow as a multipart file and save the result to a different path:
+Send an unsigned workflow as a multipart file and save the result to a different path. Set `--user-agent` to identify your own tool:
 
 ```sh
 curl --fail --show-error --silent \
+  --user-agent 'MyShortcutTool/1.0' \
   --form 'file=@unsigned.shortcut' \
   --output 'signed.shortcut' \
   'https://sign.shortcuty.app/api/v1/sign'
@@ -45,6 +50,7 @@ The default is `response=download`. Use the [quickstart](#quickstart) for a mult
 
 ```sh
 curl --fail --show-error --silent \
+  --user-agent 'MyShortcutTool/1.0' \
   --header 'Content-Type: application/octet-stream' \
   --header 'X-Filename: Example.shortcut' \
   --data-binary '@unsigned.shortcut' \
@@ -58,6 +64,7 @@ Add `?response=json` to the same endpoint:
 
 ```sh
 curl --fail --show-error --silent \
+  --user-agent 'MyShortcutTool/1.0' \
   --form 'file=@unsigned.shortcut' \
   'https://sign.shortcuty.app/api/v1/sign?response=json'
 ```
@@ -86,8 +93,9 @@ In **Get Contents of URL**:
 
 1. Set **URL → `https://sign.shortcuty.app/api/v1/sign`**.
 2. Set **Method → POST** and **Request Body → Form**.
-3. Add a **File** field named `file`, using the unsigned shortcut file as its value.
-4. Save the returned file with **Save File**.
+3. Add a header named `User-Agent` with your shortcut's name and version, for example `MyShortcutTool/1.0` (replace with your own).
+4. Add a **File** field named `file`, using the unsigned shortcut file as its value.
+5. Save the returned file with **Save File**.
 
 ## Request reference
 
@@ -106,6 +114,7 @@ In **Get Contents of URL**:
 | `mode` | Multipart text field or query | `anyone` | Only `anyone` is supported. A nonempty Form value takes precedence over the query. |
 | `filename` | Multipart text field | `workflow.shortcut` | Fallback name only when the uploaded file has no filename |
 | `X-Filename` | Header for raw uploads | `workflow.shortcut` | Input filename used to construct the suggested download name |
+| `User-Agent` | Header | Set explicitly by your tool | Required client identification: your own tool name and version (see [Client identification](#client-identification)) |
 
 A normal multipart upload uses the filename attached to the `file` part. To set it explicitly with curl, use `--form 'file=@unsigned.shortcut;filename=Example.shortcut'`.
 

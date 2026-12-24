@@ -10,13 +10,10 @@ Turn an unsigned Apple Shortcut into a signed `.shortcut` file. No account or AP
 
 ```sh
 curl --fail --show-error --silent \
-  --user-agent 'MyShortcutTool/1.0' \
   --form 'file=@unsigned.shortcut' \
   --output 'signed.shortcut' \
   'https://sign.shortcuty.app/api/v1/sign'
 ```
-
-Replace the example user agent with your own tool's name and version. Identify your application or integration, not an individual user; do not include tokens, personal identifiers or secrets. Existing clients are not automatically blocked for generic user agents.
 
 ## Endpoints
 
@@ -47,7 +44,6 @@ Let your multipart client generate the boundary and `Content-Type` header. If no
 | `response` | Query | `download` | `download` (binary) or `json` (Base64 and metadata) |
 | `mode` | Query or multipart text field | `anyone` | Only `anyone` is supported; nonempty form value takes precedence |
 | `compatibility` | Query | Automatic | Omit for safe automatic adjustment; `false` for strict; `true` for explicit compatibility adjustment |
-| `User-Agent` | Header | Client-dependent | Send a tool-specific name and version, e.g. `MyShortcutTool/1.0` |
 
 The compatibility value must be exactly `true` or `false` when supplied.
 
@@ -105,7 +101,6 @@ The values above are illustrative. Decode `file.content_base64` into binary byte
 
 ```sh
 curl --fail --show-error --silent \
-  --user-agent 'MyShortcutTool/1.0' \
   --header 'Content-Type: application/octet-stream' \
   --header 'X-Filename: Example.shortcut' \
   --data-binary '@unsigned.shortcut' \
@@ -117,7 +112,7 @@ For JSON, use `?response=json` and parse the returned JSON instead of treating i
 
 ### Python 3 (standard library)
 
-This example uploads raw bytes, checks both SHA-256 values, verifies the AEA1 marker, and writes the signed output only after validation. Replace the filenames and user agent for your integration.
+This example uploads raw bytes, checks both SHA-256 values, verifies the AEA1 marker, and writes the signed output only after validation. Replace the filenames for your integration.
 
 ```python
 import hashlib
@@ -142,7 +137,6 @@ request = urllib.request.Request(
     headers={
         "Content-Type": "application/octet-stream",
         "X-Filename": "Example.shortcut",
-        "User-Agent": "MyShortcutTool/1.0",
     },
 )
 
@@ -185,8 +179,7 @@ Use **Get Contents of URL**:
 1. Set the URL to `https://sign.shortcuty.app/api/v1/sign`.
 2. Choose **POST**, with **Request Body → Form**.
 3. Add a **File** field named `file`; choose the unsigned shortcut file as its value.
-4. Optionally add a descriptive `User-Agent` header identifying your shortcut.
-5. Pass the returned signed file to **Save File**, using a separate output name.
+4. Pass the returned signed file to **Save File**, using a separate output name.
 
 ## Capabilities and health
 
@@ -302,7 +295,6 @@ A minimal example for an existing XML export (requires `jq`):
 jq -n --rawfile shortcut unsigned.xml \
   '{shortcutName: "Example.shortcut", shortcut: $shortcut}' |
 curl --fail --show-error --silent \
-  --user-agent 'MyShortcutTool/1.0' \
   --header 'Content-Type: application/json' \
   --data-binary @- \
   --output 'signed.shortcut' \

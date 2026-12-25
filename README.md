@@ -4,7 +4,7 @@ Sign unsigned Apple Shortcuts. No account or API key is required.
 
 **Base URL:** `https://sign.shortcuty.app`
 
-[Quickstart](#quickstart) · [Endpoints](#endpoints) · [Requests](#native-v1-request) · [Responses](#responses) · [Examples](#integration-examples) · [Limits](#limits-and-timing) · [Errors](#error-responses) · [Compatibility](#open-source-signing-server-compatibility)
+[Quickstart](#quickstart) · [Endpoints](#endpoints) · [Requests](#sign-a-shortcut) · [Responses](#responses) · [Examples](#integration-examples) · [Limits](#limits-and-timing) · [Errors](#error-responses) · [Compatibility](#open-source-signing-server-compatibility)
 
 ## Quickstart
 
@@ -23,7 +23,7 @@ curl --fail --show-error --silent \
 | POST | `/sign` | Open-source signing-server compatible request formats |
 | GET | `/healthz` | Check whether the HTTP service responds |
 
-## Native V1 request
+## Sign a shortcut
 
 ### Upload formats
 

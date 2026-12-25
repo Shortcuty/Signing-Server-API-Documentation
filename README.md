@@ -1,10 +1,11 @@
 # Shortcuty Signing API
 
-Sign unsigned Apple Shortcuts. No account or API key is required.
+Sign unsigned Apple Shortcuts.
 
-**Base URL:** `https://sign.shortcuty.app`
+**Base URL:** `https://sign.shortcuty.app`  
+**Authentication:** None
 
-[Quickstart](#quickstart) · [Endpoints](#endpoints) · [Requests](#sign-a-shortcut) · [Responses](#responses) · [Examples](#integration-examples) · [Limits](#limits-and-timing) · [Errors](#error-responses) · [Compatibility](#open-source-signing-server-compatibility)
+[Quickstart](#quickstart) · [Endpoints](#endpoints) · [Requests](#sign-a-shortcut) · [Responses](#responses) · [Examples](#integration-examples) · [Limits](#limits-and-timing) · [Errors](#error-responses) · [Compatibility](#compatibility-endpoint)
 
 ## Quickstart
 
@@ -25,6 +26,8 @@ curl --fail --show-error --silent \
 
 ## Sign a shortcut
 
+`POST /api/v1/sign`
+
 ### Upload formats
 
 Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Base64 text, JSON representations of actions, or already signed files.
@@ -36,7 +39,7 @@ Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Ba
 
 Let your multipart client set the boundary and `Content-Type`. The default filename for both endpoints is `workflow.shortcut`.
 
-### Request options
+### Parameters
 
 | Name | Location | Default | Meaning |
 |---|---|---|---|
@@ -54,15 +57,58 @@ If supplied, `compatibility` must be exactly `true` or `false`.
 
 The rewrite changes version metadata only, not actions or their parameters. Signing does not make unsupported actions work on older devices. If changed, both response formats include `X-Shortcut-Compatibility-Applied: true`; the original upload checksum is preserved.
 
+## Compatibility endpoint
+
+`POST /sign`
+
+For clients implementing the [shortcut-signing-server protocol](https://github.com/scaxyz/shortcut-signing-server).
+
+### JSON request
+
+```json
+{
+  "shortcutName": "Example.shortcut",
+  "shortcut": "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>…</dict></plist>"
+}
+```
+
+In a JSON or form text field, `shortcut` must contain the complete unsigned XML plist. The example illustrates the envelope only. `shortcutName` is optional (maximum 255 UTF-8 bytes); the multipart filename has the same limit and serves as its fallback.
+
+### Upload formats
+
+| Content-Type | Required body |
+|---|---|
+| `application/json` | Object with a text `shortcut` property; optional text `shortcutName` |
+| `application/x-www-form-urlencoded` | Text `shortcut` field; optional `shortcutName` |
+| `multipart/form-data` | Text or file part named `shortcut`; optional `shortcutName` |
+| `application/x-plist` | XML or binary property-list bytes |
+
+YAML is not supported. For large files, prefer plist or multipart uploads. The [parameters](#parameters), [responses](#responses), [limits](#limits-and-timing), and [error codes](#error-responses) above apply to this endpoint. The input checksum covers the extracted workflow bytes, not the enclosing JSON document.
+
+### curl example
+
+Create the request from an existing XML export with `jq`:
+
+```sh
+jq -n --rawfile shortcut unsigned.xml \
+  '{shortcutName: "Example.shortcut", shortcut: $shortcut}' |
+curl --fail --show-error --silent \
+  --header 'Content-Type: application/json' \
+  --data-binary @- \
+  --output 'signed.shortcut' \
+  'https://sign.shortcuty.app/sign'
+```
+
 ## Responses
 
-### Binary (default)
+### Binary response
 
-HTTP `200` returns the signed bytes, beginning with `AEA1`.
+**Status:** `200 OK` · **Content-Type:** `application/octet-stream`
+
+The default response contains the signed bytes, beginning with `AEA1`.
 
 | Header | Meaning |
 |---|---|
-| `Content-Type` | `application/octet-stream` |
 | `Content-Disposition` | Suggested attachment name; support Unicode `filename*` |
 | `X-Shortcut-Signed-Format` | `AEA1` |
 | `X-Shortcut-Signing-Mode` | `anyone` |
@@ -72,9 +118,11 @@ HTTP `200` returns the signed bytes, beginning with `AEA1`.
 
 The suggested filename is `<name> — Signed.shortcut`.
 
-### JSON
+### JSON response
 
-Add `?response=json` when you need file data and metadata in one JSON document.
+**Status:** `200 OK` · **Content-Type:** `application/json`
+
+Request `?response=json` for signed file data and metadata.
 
 ```json
 {
@@ -180,7 +228,15 @@ Use **Get Contents of URL**:
 
 ## Health
 
-`GET /healthz` returns HTTP `200` and `{"service":"shortcuty-signing-api","status":"ok"}` if reachable. It does not submit a signing job.
+`GET /healthz`
+
+**Response:** `200 OK`
+
+```json
+{"service": "shortcuty-signing-api", "status": "ok"}
+```
+
+This endpoint does not submit a signing job.
 
 ## Limits and timing
 
@@ -233,37 +289,3 @@ Check HTTP status and Content-Type; proxy errors may use another format. Use err
 For `unsupported_minimum_client_version`, the error may include `details.required_client_version` and `details.signer_client_version`. Re-export for a compatible version or use a newer signer.
 
 **Retries:** Fix 400/413/422 input errors before retrying. For transient failures, respect `Retry-After` when supplied and use bounded backoff with jitter. Every POST submits a new job; a timeout does not prove the original job failed.
-
-## Open-source signing server compatibility
-
-Use `POST https://sign.shortcuty.app/sign` for clients implementing the [shortcut-signing-server protocol](https://github.com/scaxyz/shortcut-signing-server). A JSON request looks like this:
-
-```json
-{
-  "shortcutName": "Example.shortcut",
-  "shortcut": "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>…</dict></plist>"
-}
-```
-
-In a JSON or form text field, `shortcut` must contain the complete unsigned XML plist. The example illustrates the envelope only. `shortcutName` is optional (maximum 255 UTF-8 bytes); the multipart filename has the same limit and serves as its fallback.
-
-| Content-Type | Required body |
-|---|---|
-| `application/json` | Object with a text `shortcut` property; optional text `shortcutName` |
-| `application/x-www-form-urlencoded` | Text `shortcut` field; optional `shortcutName` |
-| `multipart/form-data` | Text or file part named `shortcut`; optional `shortcutName` |
-| `application/x-plist` | XML or binary property-list bytes |
-
-YAML is not supported. For large files, prefer plist or multipart uploads. The [request options](#request-options), [responses](#responses), [limits](#limits-and-timing), and [error codes](#error-responses) above apply to this endpoint. The input checksum covers the extracted workflow bytes, not the enclosing JSON document.
-
-A minimal example for an existing XML export (requires `jq`):
-
-```sh
-jq -n --rawfile shortcut unsigned.xml \
-  '{shortcutName: "Example.shortcut", shortcut: $shortcut}' |
-curl --fail --show-error --silent \
-  --header 'Content-Type: application/json' \
-  --data-binary @- \
-  --output 'signed.shortcut' \
-  'https://sign.shortcuty.app/sign'
-```

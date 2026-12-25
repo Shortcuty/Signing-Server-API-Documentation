@@ -1,10 +1,10 @@
 # Shortcuty Signing API
 
-Turn an unsigned Apple Shortcut into a signed `.shortcut` file. No account or API key is required.
+Sign unsigned Apple Shortcuts. No account or API key is required.
 
 **Base URL:** `https://sign.shortcuty.app`
 
-[Quickstart](#quickstart) · [Upload formats](#upload-formats) · [Request options](#request-options) · [Responses](#responses) · [Examples](#integration-examples) · [Errors](#error-responses) · [Compatibility endpoint](#open-source-signing-server-compatibility)
+[Quickstart](#quickstart) · [Endpoints](#endpoints) · [Requests](#native-v1-request) · [Responses](#responses) · [Examples](#integration-examples) · [Limits](#limits-and-timing) · [Errors](#error-responses) · [Compatibility](#open-source-signing-server-compatibility)
 
 ## Quickstart
 
@@ -21,21 +21,20 @@ curl --fail --show-error --silent \
 |---|---|---|
 | POST | `/api/v1/sign` | Sign one unsigned workflow |
 | POST | `/sign` | Open-source signing-server compatible request formats |
-| GET | `/api/v1` | Discover available formats, current limits and signer version |
 | GET | `/healthz` | Check whether the HTTP service responds |
 
 ## Native V1 request
 
 ### Upload formats
 
-Send one unsigned Apple Shortcuts workflow as a binary or XML property list. Do not send an already signed `AEA1` archive, a ZIP, a quoted Base64 string, or a JSON representation of the workflow.
+Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Base64 text, JSON representations of actions, or already signed files.
 
 | Content-Type | Body | Filename |
 |---|---|---|
 | `multipart/form-data` | File part named `file` containing the unsigned bytes | File part's filename; optional text part `filename` is a fallback |
 | `application/octet-stream` | Exact unsigned workflow bytes | Optional `X-Filename` header |
 
-Let your multipart client generate the boundary and `Content-Type` header. If no filename is supplied, the service uses `workflow.shortcut`.
+Let your multipart client set the boundary and `Content-Type`. The default filename for both endpoints is `workflow.shortcut`.
 
 ### Request options
 
@@ -45,7 +44,7 @@ Let your multipart client generate the boundary and `Content-Type` header. If no
 | `mode` | Query or multipart text field | `anyone` | Only `anyone` is supported; nonempty form value takes precedence |
 | `compatibility` | Query | Automatic | Omit for safe automatic adjustment; `false` for strict; `true` for explicit compatibility adjustment |
 
-The compatibility value must be exactly `true` or `false` when supplied.
+If supplied, `compatibility` must be exactly `true` or `false`.
 
 ### Compatibility behavior
 
@@ -53,7 +52,7 @@ The compatibility value must be exactly `true` or `false` when supplied.
 - **Strict (`?compatibility=false`):** Sign without changing that metadata; unsupported minimum versions are rejected.
 - **Explicit (`?compatibility=true`):** Permit the bounded metadata rewrite; errors in the rewrite are reported rather than falling back to strict behavior.
 
-The rewrite does not convert actions or change their parameters. A successful signing is not a guarantee that unsupported actions will run on older devices. If the metadata is actually changed, a successful response includes `X-Shortcut-Compatibility-Applied: true` (binary and JSON formats). The original upload's checksum is preserved even when metadata changes. The same 25 MiB unsigned-workflow limit applies to all three choices.
+The rewrite changes version metadata only, not actions or their parameters. Signing does not make unsupported actions work on older devices. If changed, both response formats include `X-Shortcut-Compatibility-Applied: true`; the original upload checksum is preserved.
 
 ## Responses
 
@@ -71,7 +70,7 @@ HTTP `200` returns the signed bytes, beginning with `AEA1`.
 | `X-Shortcut-Signed-SHA256` | SHA-256 of returned signed bytes |
 | `X-Shortcut-Compatibility-Applied` | `true` only if compatibility metadata was changed |
 
-The suggested filename is `<name> — Signed.shortcut`; the local output path is controlled by your client. Preserve your unsigned input separately.
+The suggested filename is `<name> — Signed.shortcut`.
 
 ### JSON
 
@@ -93,7 +92,7 @@ Add `?response=json` when you need file data and metadata in one JSON document.
 }
 ```
 
-The values above are illustrative. Decode `file.content_base64` into binary bytes (do not save the Base64 text as a shortcut), verify the decoded length against `file.size`, and compare its SHA-256 to `file.signed_sha256`. Both formats return `Cache-Control: no-store`. Prefer binary for large files; Base64 adds about one-third to the output size.
+Decode `file.content_base64` to bytes and verify `file.size` and the checksums before saving. Prefer binary for large files. Both formats return `Cache-Control: no-store`.
 
 ## Integration examples
 
@@ -108,11 +107,9 @@ curl --fail --show-error --silent \
   'https://sign.shortcuty.app/api/v1/sign'
 ```
 
-For JSON, use `?response=json` and parse the returned JSON instead of treating it as a signed file.
-
 ### Python 3 (standard library)
 
-This example uploads raw bytes, checks both SHA-256 values, verifies the AEA1 marker, and writes the signed output only after validation. Replace the filenames for your integration.
+Sign raw bytes and save the result only after integrity checks.
 
 ```python
 import hashlib
@@ -170,7 +167,7 @@ with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as output:
         temporary.unlink(missing_ok=True)
 ```
 
-The timeout is a client-side socket timeout, not a guaranteed overall request deadline. Production clients should also bound the overall operation time. Keep output and input separate, and verify the integrity of the returned file before distributing it.
+The example's timeout is a socket timeout; production clients should also bound the overall operation time.
 
 ### Apple Shortcuts app
 
@@ -181,45 +178,21 @@ Use **Get Contents of URL**:
 3. Add a **File** field named `file`; choose the unsigned shortcut file as its value.
 4. Pass the returned signed file to **Save File**, using a separate output name.
 
-## Capabilities and health
+## Health
 
-GET `/api/v1` returns machine-readable service limits and supported formats. Selected fields from the current service:
-
-```json
-{
-  "service": "shortcuty-signing-api",
-  "version": "1",
-  "sign_endpoint": "/api/v1/sign",
-  "methods": ["multipart/form-data", "application/octet-stream"],
-  "file_field": "file",
-  "signing_modes": ["anyone"],
-  "default_signing_mode": "anyone",
-  "max_input_bytes": 26214400,
-  "max_output_bytes": 134217728,
-  "max_concurrent_signings": 2,
-  "max_concurrent_uploads": 8,
-  "max_queued_signings": 32,
-  "max_queue_wait_seconds": 30.0,
-  "admitted_work_budget_seconds": 120.0,
-  "returns": "AEA1 signed .shortcut download"
-}
-```
-
-When known, `signer_build` and `signer_client_version` report the installed signer version. Fetch capabilities rather than assuming fixed limits or versions.
-
-GET `/healthz` returns HTTP `200` and `{"service":"shortcuty-signing-api","status":"ok"}` when the HTTP service is responding. It does not submit a signing job or prove a particular workflow will sign.
+`GET /healthz` returns HTTP `200` and `{"service":"shortcuty-signing-api","status":"ok"}` if reachable. It does not submit a signing job.
 
 ## Limits and timing
 
-- Unsigned workflow maximum: **25 MiB (26,214,400 bytes)**. The HTTP request may have a separate body limit, including multipart framing.
-- Current signed output maximum: **128 MiB (134,217,728 bytes)**.
-- The service has a bounded shared signing queue. Queue admission and execution can time out; there is no separate polling endpoint. Keep the original POST open until it returns or times out.
-- Allow time for upload, queueing, retries, signing and download. The current admitted-work budget is up to 120 seconds; queue wait is limited to 30 seconds.
-- Some transient Apple signing failures are retried internally before the service returns; invalid or incompatible input is not blindly retried.
+- Maximum unsigned workflow: **25 MiB (26,214,400 bytes)**.
+- Maximum signed output: **128 MiB (134,217,728 bytes)**.
+- Requests must also fit applicable HTTP body limits, including encoding and multipart framing.
+
+Signing is synchronous. Allow time for upload, signing and download; keep the POST open until it returns or times out.
 
 ## Error responses
 
-Application signing errors use JSON with an HTTP error status (the exact message may vary):
+Signing errors return JSON with an HTTP error status:
 
 ```json
 {
@@ -231,7 +204,7 @@ Application signing errors use JSON with an HTTP error status (the exact message
 }
 ```
 
-Check HTTP status and Content-Type before decoding. Edge/proxy errors may use another format. Branch on stable error codes rather than matching English messages.
+Check HTTP status and Content-Type; proxy errors may use another format. Use error codes, not English messages.
 
 | Status | Error code | Meaning / action |
 |---|---|---|
@@ -254,18 +227,16 @@ Check HTTP status and Content-Type before decoding. Edge/proxy errors may use an
 | 503 | `feature_unavailable` | New signing jobs are temporarily disabled |
 | 503 | `compatibility_unavailable` | Signer version unavailable |
 | 503 | `signer_unavailable` | Signing command unavailable |
-| 503 | `signing_queue_full` | Queue admission unavailable; includes Retry-After: 1 |
+| 503 | `signing_queue_full` | Queue admission unavailable |
 | 504 | `signer_timeout` | Signing request timed out |
 
 For `unsupported_minimum_client_version`, the error may include `details.required_client_version` and `details.signer_client_version`. Re-export for a compatible version or use a newer signer.
 
-**Retries:** Correct 400/413/422 input errors before trying again. For transient responses (429, queue-full 503, temporary service failure), respect `Retry-After` where supplied; use short bounded backoff with jitter. A new POST submits a new signing job. If a connection closes or times out, the original attempt may already have completed; avoid indefinite or parallel resubmissions.
+**Retries:** Fix 400/413/422 input errors before retrying. For transient failures, respect `Retry-After` when supplied and use bounded backoff with jitter. Every POST submits a new job; a timeout does not prove the original job failed.
 
 ## Open-source signing server compatibility
 
-The Shortcuty compatibility endpoint is `POST https://sign.shortcuty.app/sign`. It uses the same signing queue, validation, availability controls, signing engine, retry logic, size limits, compatibility behavior, and error responses as the native endpoint. Choose the endpoint that matches your client's upload format; it is not a separate signing service.
-
-For clients using the [open-source shortcut-signing-server protocol](https://github.com/scaxyz/shortcut-signing-server), the usual request is JSON:
+Use `POST https://sign.shortcuty.app/sign` for clients implementing the [shortcut-signing-server protocol](https://github.com/scaxyz/shortcut-signing-server). A JSON request looks like this:
 
 ```json
 {
@@ -274,7 +245,7 @@ For clients using the [open-source shortcut-signing-server protocol](https://git
 }
 ```
 
-The value of `shortcut` must be the complete unsigned workflow as XML property-list text, not Base64 or a JSON object. The fragment above illustrates the envelope only; it is not a complete shortcut. `shortcutName` is optional and must be at most 255 UTF-8 bytes. The same limit applies to the multipart filename fallback. For a multipart file, the file part's filename is the fallback; otherwise the default name is `workflow.shortcut`.
+In a JSON or form text field, `shortcut` must contain the complete unsigned XML plist. The example illustrates the envelope only. `shortcutName` is optional (maximum 255 UTF-8 bytes); the multipart filename has the same limit and serves as its fallback.
 
 | Content-Type | Required body |
 |---|---|
@@ -283,11 +254,7 @@ The value of `shortcut` must be the complete unsigned workflow as XML property-l
 | `multipart/form-data` | Text or file part named `shortcut`; optional `shortcutName` |
 | `application/x-plist` | XML or binary property-list bytes |
 
-YAML is not supported. The decoded workflow is subject to the same 25 MiB limit; encoding and HTTP framing may increase request size, so large workflows should use raw or multipart uploads. Malformed transport data receives `400 invalid_request`; missing workflow data receives `400 missing_file`. All signing outcomes use the ordinary error response contract.
-
-This endpoint only accepts POST; GET is not a signing form.
-
-The default success response is the same signed binary AEA1 file and metadata headers. The native `mode`, `compatibility` and `response` query options also apply. For a JSON envelope, the input checksum refers to the extracted workflow bytes, not the enclosing JSON document.
+YAML is not supported. For large files, prefer plist or multipart uploads. The [request options](#request-options), [responses](#responses), [limits](#limits-and-timing), and [error codes](#error-responses) above apply to this endpoint. The input checksum covers the extracted workflow bytes, not the enclosing JSON document.
 
 A minimal example for an existing XML export (requires `jq`):
 
@@ -301,8 +268,6 @@ curl --fail --show-error --silent \
   'https://sign.shortcuty.app/sign'
 ```
 
-If your tool accepts a custom signing URL and implements this protocol, configure it to the full `https://sign.shortcuty.app/sign` endpoint.
-
 ## Security and integrity
 
-Signing is not a review of what a shortcut does. Only install or run shortcuts you trust. Upload only workflows you are authorized to share; do not embed private credentials or secrets in them. Keep HTTPS verification enabled and verify output hashes before saving or distributing signed files.
+Signing does not review a shortcut's behavior. Only install or run shortcuts you trust. Upload only workflows you are authorized to share and avoid including credentials or secrets. Keep HTTPS verification enabled, verify returned hashes, and save the signed output separately from the unsigned source.

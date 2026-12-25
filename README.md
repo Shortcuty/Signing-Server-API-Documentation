@@ -30,7 +30,7 @@ curl --fail --show-error --silent \
 
 ### Upload formats
 
-Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Base64 text, JSON representations of actions, or already signed files.
+Send an unsigned binary or XML property list.
 
 | Content-Type | Body | Filename |
 |---|---|---|
@@ -44,9 +44,7 @@ Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Ba
 | `response` | Query | `download` | `download` (binary) or `json` (Base64 and metadata) |
 | `compatibility` | Query | Automatic | Omit for automatic compatibility; `false` to disable adjustments; `true` to explicitly enable them |
 
-If supplied, `compatibility` must be exactly `true` or `false`.
-
-Compatibility adjusts minimum-version metadata only. With `true`, adjustment errors are returned to the client; automatic mode falls back to strict validation.
+Compatibility changes version metadata only. Explicit mode returns adjustment errors; automatic mode falls back to strict validation.
 
 ## Compatibility endpoint
 
@@ -63,7 +61,7 @@ For clients implementing the [shortcut-signing-server protocol](https://github.c
 }
 ```
 
-In a JSON or form text field, `shortcut` must contain the complete unsigned XML plist. The example illustrates the envelope only. `shortcutName` is optional (maximum 255 UTF-8 bytes); the multipart filename has the same limit and serves as its fallback.
+Text uploads require the complete unsigned XML plist. `shortcutName` defaults to the multipart filename when provided; both are limited to 255 UTF-8 bytes.
 
 ### Upload formats
 
@@ -77,8 +75,6 @@ In a JSON or form text field, `shortcut` must contain the complete unsigned XML 
 Both signing endpoints share the same [parameters](#parameters) and [responses](#responses).
 
 ### curl example
-
-Create the request from an existing XML export with `jq`:
 
 ```sh
 jq -n --rawfile shortcut unsigned.xml \
@@ -96,24 +92,20 @@ curl --fail --show-error --silent \
 
 **Status:** `200 OK` · **Content-Type:** `application/octet-stream`
 
-The default response contains the signed bytes, beginning with `AEA1`.
+Returns signed `AEA1` bytes.
 
 | Header | Meaning |
 |---|---|
-| `Content-Disposition` | Suggested attachment name; support Unicode `filename*` |
+| `Content-Disposition` | Attachment name (`filename*` for Unicode) |
 | `X-Shortcut-Signed-Format` | `AEA1` |
 | `X-Shortcut-Signing-Mode` | `anyone` |
 | `X-Shortcut-Input-SHA256` | SHA-256 of the unsigned workflow bytes, excluding request framing |
 | `X-Shortcut-Signed-SHA256` | SHA-256 of returned signed bytes |
 | `X-Shortcut-Compatibility-Applied` | `true` only if compatibility metadata was changed |
 
-The suggested filename is `<name> — Signed.shortcut`.
-
 ### JSON response
 
 **Status:** `200 OK` · **Content-Type:** `application/json`
-
-Request `?response=json` for signed file data and metadata.
 
 ```json
 {
@@ -131,7 +123,7 @@ Request `?response=json` for signed file data and metadata.
 }
 ```
 
-Decode `file.content_base64` to bytes and verify `file.size` and the checksums before saving. Prefer binary for large files. Both formats return `Cache-Control: no-store`.
+Decode `file.content_base64` and verify the size and checksums. Both responses use `Cache-Control: no-store`.
 
 ## Integration examples
 
@@ -147,8 +139,6 @@ curl --fail --show-error --silent \
 ```
 
 ### Python 3 (standard library)
-
-Sign raw bytes and save the result only after integrity checks.
 
 ```python
 import hashlib
@@ -227,15 +217,13 @@ Use **Get Contents of URL**:
 {"service": "shortcuty-signing-api", "status": "ok"}
 ```
 
-This endpoint does not submit a signing job.
-
 ## Limits and timing
 
 - Maximum unsigned workflow: **25 MiB (26,214,400 bytes)**.
 - Maximum signed output: **128 MiB (134,217,728 bytes)**.
-- Requests must also fit applicable HTTP body limits, including encoding and multipart framing.
+- HTTP body limits include encoding overhead.
 
-Signing is synchronous. Allow time for upload, signing and download; keep the POST open until it returns or times out.
+Signing requests are synchronous.
 
 ## Error responses
 
@@ -251,7 +239,7 @@ Signing errors return JSON with an HTTP error status:
 }
 ```
 
-Check HTTP status and Content-Type; proxy errors may use another format. Use error codes, not English messages.
+Use HTTP status and error codes; proxy errors may not be JSON.
 
 | Status | Error code | Meaning / action |
 |---|---|---|

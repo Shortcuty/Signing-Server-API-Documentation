@@ -42,17 +42,11 @@ Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Ba
 | Name | Location | Default | Meaning |
 |---|---|---|---|
 | `response` | Query | `download` | `download` (binary) or `json` (Base64 and metadata) |
-| `compatibility` | Query | Automatic | Omit for safe automatic adjustment; `false` for strict; `true` for explicit compatibility adjustment |
+| `compatibility` | Query | Automatic | Omit for automatic compatibility; `false` to disable adjustments; `true` to explicitly enable them |
 
 If supplied, `compatibility` must be exactly `true` or `false`.
 
-### Compatibility behavior
-
-- **Automatic (default):** If the workflow declares a minimum newer than the installed signer, the service attempts a bounded, safe rewrite of the minimum-client-version metadata. If that cannot be done safely, strict validation still applies.
-- **Strict (`?compatibility=false`):** Sign without changing that metadata; unsupported minimum versions are rejected.
-- **Explicit (`?compatibility=true`):** Permit the bounded metadata rewrite; errors in the rewrite are reported rather than falling back to strict behavior.
-
-The rewrite changes version metadata only, not actions or their parameters. Signing does not make unsupported actions work on older devices. If changed, both response formats include `X-Shortcut-Compatibility-Applied: true`; the original upload checksum is preserved.
+Compatibility adjusts minimum-version metadata only. With `true`, adjustment errors are returned to the client; automatic mode falls back to strict validation.
 
 ## Compatibility endpoint
 

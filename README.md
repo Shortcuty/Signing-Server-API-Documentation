@@ -267,7 +267,3 @@ curl --fail --show-error --silent \
   --output 'signed.shortcut' \
   'https://sign.shortcuty.app/sign'
 ```
-
-## Security and integrity
-
-Signing does not review a shortcut's behavior. Only install or run shortcuts you trust. Upload only workflows you are authorized to share and avoid including credentials or secrets. Keep HTTPS verification enabled, verify returned hashes, and save the signed output separately from the unsigned source.

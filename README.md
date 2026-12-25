@@ -37,8 +37,6 @@ Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Ba
 | `multipart/form-data` | File part named `file` containing the unsigned bytes | File part's filename; optional text part `filename` is a fallback |
 | `application/octet-stream` | Exact unsigned workflow bytes | Optional `X-Filename` header |
 
-Let your multipart client set the boundary and `Content-Type`. The default filename for both endpoints is `workflow.shortcut`.
-
 ### Parameters
 
 | Name | Location | Default | Meaning |

@@ -42,7 +42,6 @@ Send one unsigned workflow as a binary or XML property list. Do not send ZIP, Ba
 | Name | Location | Default | Meaning |
 |---|---|---|---|
 | `response` | Query | `download` | `download` (binary) or `json` (Base64 and metadata) |
-| `mode` | Query or multipart text field | `anyone` | Only `anyone` is supported; nonempty form value takes precedence |
 | `compatibility` | Query | Automatic | Omit for safe automatic adjustment; `false` for strict; `true` for explicit compatibility adjustment |
 
 If supplied, `compatibility` must be exactly `true` or `false`.

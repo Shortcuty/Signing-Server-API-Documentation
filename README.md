@@ -74,7 +74,7 @@ In a JSON or form text field, `shortcut` must contain the complete unsigned XML 
 | `multipart/form-data` | Text or file part named `shortcut`; optional `shortcutName` |
 | `application/x-plist` | XML or binary property-list bytes |
 
-YAML is not supported. For large files, prefer plist or multipart uploads. The [parameters](#parameters), [responses](#responses), [limits](#limits-and-timing), and [error codes](#error-responses) above apply to this endpoint. The input checksum covers the extracted workflow bytes, not the enclosing JSON document.
+Both signing endpoints share the same [parameters](#parameters) and [responses](#responses).
 
 ### curl example
 
@@ -103,7 +103,7 @@ The default response contains the signed bytes, beginning with `AEA1`.
 | `Content-Disposition` | Suggested attachment name; support Unicode `filename*` |
 | `X-Shortcut-Signed-Format` | `AEA1` |
 | `X-Shortcut-Signing-Mode` | `anyone` |
-| `X-Shortcut-Input-SHA256` | SHA-256 of original unsigned upload bytes |
+| `X-Shortcut-Input-SHA256` | SHA-256 of the unsigned workflow bytes, excluding request framing |
 | `X-Shortcut-Signed-SHA256` | SHA-256 of returned signed bytes |
 | `X-Shortcut-Compatibility-Applied` | `true` only if compatibility metadata was changed |
 
